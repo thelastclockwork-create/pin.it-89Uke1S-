@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>CRITICAL_SYSTEM_FAILURE_666</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { width: 100%; height: 100%; overflow: hidden; background: #000; color: #f00; font-family: 'Courier New', monospace; }
+       
+        /* Та самая картинка из Pinterest */
+        .background-image {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            min-width: 100%; min-height: 100%; z-index: 1;
+            opacity: 0.12; filter: grayscale(1) contrast(1.5) brightness(0.3);
+            pointer-events: none; animation: ghost-pulse 12s infinite ease-in-out;
+        }
+
+        /* Моргающий взгляд */
+        .blinking-eyes {
+            position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%);
+            width: 380px; opacity: 0; z-index: 2; pointer-events: none;
+            filter: grayscale(1) invert(1) contrast(3);
+            animation: sudden-blink 9s infinite;
+        }
+
+        canvas { display: block; position: fixed; top:0; left:0; z-index: 5; mix-blend-mode: screen; }
+
+        /* Глитч-надпись */
+        #glitch-text {
+            position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 7vw; font-weight: bold; color: #f00; z-index: 100;
+            text-shadow: 3px 3px #fff, -3px -3px #f00; display: none; pointer-events: none;
+        }
+
+        /* Статус-бар внизу */
+        #status-bar {
+            position: fixed; bottom: 15px; left: 15px; z-index: 100;
+            font-size: 14px; color: #0f0; background: rgba(0,0,0,0.85); padding: 8px;
+            border-left: 4px solid #f00; letter-spacing: 1px;
+        }
+
+        /* Экран запуска */
+        #overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; display: flex; align-items: center; justify-content: center;
+            z-index: 1000; cursor: pointer;
+        }
+        .start-btn { border: 1px solid #f00; padding: 45px; text-align: center; box-shadow: 0 0 30px #500; }
+
+        @keyframes ghost-pulse {
+            0%, 100% { opacity: 0.08; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.22; transform: translate(-50%, -50%) scale(1.05); }
+        }
+
+        @keyframes sudden-blink {
+            0%, 97%, 100% { opacity: 0; }
+            98% { opacity: 0.45; }
+        }
+    </style>
+</head>
+<body onbeforeunload="return 'ВНИМАНИЕ: СИСТЕМА ЗАБЛОКИРОВАНА. ВЫХОД ПРИВЕДЕТ К СБОЮ BIOS.'">
+
+    <div id="overlay">
+        <div class="start-btn">
+            <h1 style="letter-spacing: 6px; font-size: 24px;">[ ПОДКЛЮЧЕНИЕ К ЯДРУ ]</h1>
+            <p style="margin-top:20px; color: #700; font-size: 14px;">Ожидание авторизации пользователя...</p>
+        </div>
+    </div>
+
+    <div id="glitch-text">ВТОРЖЕНИЕ</div>
+    <div id="status-bar">SYSTEM: ONLINE / ANALYZING_HOST...</div>
+
+    <!-- Изображения (Прямые ссылки) -->
+    <img class="background-image" src="https://pinimg.com" onerror="this.src='https://unsplash.com'">
+    <img class="blinking-eyes" src="https://pinimg.com" onerror="this.style.display='none'">
+   
+    <canvas id="matrix"></canvas>
+
+    <script>
+        const canvas = document.getElementById('matrix');
+        const ctx = canvas.getContext('2d');
+        const overlay = document.getElementById('overlay');
+        const glitch = document.getElementById('glitch-text');
+        const status = document.getElementById('status-bar');
+
+        let fontSize = 18;
+        let columns, drops;
+        let userData = ["INIT_SEQUENCE", "BYPASS_BIOS", "ACCESS_GRANTED"];
+
+        // ЗВУКОВОЙ ДВИЖЕК (Деликатный)
+        function playSound(freq, type = 'sine', dur = 0.2, vol = 0.05) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + dur);
+            } catch(e) {}
+        }
+
+        function playWhiteNoise(dur = 0.2) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const bufferSize = audioCtx.sampleRate * dur;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = audioCtx.createBufferSource();
+                const gain = audioCtx.createGain();
+                noise.buffer = buffer; gain.gain.setValueAtTime(0.02, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                noise.connect(gain); gain.connect(audioCtx.destination);
+                noise.start();
+            } catch(e) {}
+        }
+
+        // Данные о жертве
+        fetch('https://ipapi.co').then(r => r.json()).then(d => {
+            userData.push("IP:" + d.ip);
+            userData.push("LOC:" + d.city.toUpperCase());
+            userData.push("ISP:" + d.org.toUpperCase());
+        }).catch(() => userData.push("LOCAL_SCAN_ONLY"));
+
+        // Push-уведомление
+        function askNotification() {
+            if ("Notification" in window && Notification.permission !== "denied") {
+                const fake = confirm("СИСТЕМА: Обнаружена попытка блокировки. Требуется ROOT-доступ. Нажмите 'Разрешить' в окне браузера для подтверждения.");
+                if (fake) {
+                    Notification.requestPermission().then(p => {
+                        if (p === "granted") {
+                            setTimeout(() => {
+                                new Notification("SYSTEM_CORE", {
+                                    body: "Я ВСЁ ЕЩЕ ЗДЕСЬ. ОБЕРНИСЬ.",
+                                    icon: "https://pinimg.com"
+                                });
+                            }, 60000);
+                        }
+                    });
+                }
+            }
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            columns = Math.floor(canvas.width / fontSize);
+            drops = Array(columns).fill(1);
+        }
+        window.onresize = resize;
+        resize();
+
+        function draw() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.1)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.font = fontSize + "px monospace";
+            for (let i = 0; i < drops.length; i++) {
+                const isSpec = Math.random() > 0.98;
+                ctx.fillStyle = isSpec ? "#fff" : "#f00";
+                const txt = isSpec ? userData[Math.floor(Math.random() * userData.length)] : String.fromCharCode(0x30A0 + Math.random() * 96);
+                ctx.fillText(txt, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+
+        // Интерактивы
+        history.pushState(null, null, location.href);
+        window.onpopstate = () => { playSound(60, 'sine', 1, 0.2); history.go(1); };
+        window.addEventListener('keydown', () => playSound(800 + Math.random()*200, 'sine', 0.05, 0.02));
+
+        const questions = ["Ты всё еще веришь, что ты один?", "Твой IP уже в базе. Сохранить?", "НЕ ОБОРАЧИВАЙСЯ.", "Я вижу тебя."];
+
+        overlay.onclick = () => {
+            askNotification();
+            overlay.style.display = 'none';
+            playSound(60, 'sine', 1.5, 0.15); // Глубокий гул старта
+            setInterval(draw, 35);
+            if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+           
+            // Бегущая строка
+            setInterval(() => {
+                const f = ["SYSTEM32", "PHOTOS", "PASSWORDS", "LOGS"];
+                status.innerText = `DELETING: ${f[Math.floor(Math.random()*f.length)]}... ${Math.floor(Math.random()*100)}%`;
+            }, 1800);
+
+            // Глитч с шумом
+            setInterval(() => {
+                glitch.style.display = 'block';
+                playWhiteNoise(0.2);
+                setTimeout(() => { glitch.style.display = 'none'; }, 150);
+            }, 6000);
+
+            // Вопросы
+            setInterval(() => {
+                playSound(40, 'sine', 0.8, 0.2); // Глубокий "удар" сердца системы
+                confirm(questions[Math.floor(Math.random() * questions.length)]);
+            }, 11000);
+        };
+// Если человек пытается увести мышь с вкладки (хочет закрыть её или переключиться)
+document.addEventListener("mouseleave", function(e) {
+    if (e.clientY < 0) {
+        // Выбрасываем окно именно в момент, когда курсор идет к крестику
+        playSound(40, 'sine', 0.5, 0.2);
+        confirm("ВНИМАНИЕ: Соединение прервано. Попытка выхода зафиксирована. Продолжить дешифровку?");
+    }
+});
+
+// Если человек нажимает ESC (пытается выйти из фуллскрина)
+window.addEventListener('keydown', (e) => {
+    if (e.key === "Escape") {
+        setTimeout(() => {
+            alert("СИСТЕМА: Отмена невозможна. Процесс в критической стадии.");
+            document.documentElement.requestFullscreen(); // Возвращаем фуллскрин
+        }, 500);
+    }
+});
+    </script>
+</body>
+</html>
